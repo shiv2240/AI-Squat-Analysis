@@ -1,9 +1,10 @@
+import hashlib
 from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
 
 from app.config import settings
 from app.schemas.analysis import JobStatus, UploadResponse
-from app.services.job_manager import create_job, run_analysis_pipeline
+from app.services.job_manager import create_job, get_cached_job_id, run_analysis_pipeline
 from app.services.video_processor import ALLOWED_EXTENSIONS
 
 router = APIRouter(prefix="/api", tags=["upload"])
@@ -24,10 +25,11 @@ async def upload_video(
             status_code=400,
             detail=f"Unsupported file extension '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
-
-    job_id = create_job()
-    settings.upload_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = settings.upload_dir / f"{job_id}_{safe_name}"
+    if file.content_type and not file.content_type.startswith("video/"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported MIME type '{file.content_type}'. Expected a video/* file.",
+        )
 
     content = await file.read()
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
@@ -37,8 +39,20 @@ async def upload_video(
             detail=f"File exceeds maximum allowed size of {settings.max_upload_size_mb} MB.",
         )
 
+    video_hash = hashlib.sha256(content).hexdigest()
+    cached_job_id = get_cached_job_id(video_hash)
+    if cached_job_id:
+        return UploadResponse(
+            job_id=cached_job_id,
+            status=JobStatus.COMPLETED,
+            message="Returned cached analysis for identical video.",
+        )
+
+    job_id = create_job()
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = settings.upload_dir / f"{job_id}_{safe_name}"
     dest_path.write_bytes(content)
-    background_tasks.add_task(run_analysis_pipeline, job_id, dest_path)
+    background_tasks.add_task(run_analysis_pipeline, job_id, dest_path, video_hash)
 
     return UploadResponse(
         job_id=job_id,

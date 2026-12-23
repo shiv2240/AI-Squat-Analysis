@@ -101,5 +101,8 @@ def test_api_health_and_validation():
     )
     assert bad_upload.status_code == 400
 
-    missing = client.get("/api/analysis/nonexistent/status")
+    invalid_id = client.get("/api/analysis/nonexistent/status")
+    assert invalid_id.status_code == 400
+
+    missing = client.get("/api/analysis/abcdef123456/status")
     assert missing.status_code == 404

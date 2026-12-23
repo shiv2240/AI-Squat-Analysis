@@ -21,7 +21,15 @@ from app.services.video_processor import iter_sampled_frames, validate_video_fil
 
 _JOBS_STATUS: Dict[str, JobStatusResponse] = {}
 _JOBS_RESULT: Dict[str, AnalysisResult] = {}
+_HASH_TO_JOB_ID: Dict[str, str] = {}
 _MAX_CACHED_JOBS = 20
+
+
+def get_cached_job_id(video_hash: str) -> str | None:
+    job_id = _HASH_TO_JOB_ID.get(video_hash)
+    if job_id and job_id in _JOBS_RESULT and _JOBS_RESULT[job_id].status == JobStatus.COMPLETED:
+        return job_id
+    return None
 
 
 def create_job() -> str:
@@ -29,6 +37,9 @@ def create_job() -> str:
         oldest = next(iter(_JOBS_STATUS))
         _JOBS_STATUS.pop(oldest, None)
         _JOBS_RESULT.pop(oldest, None)
+        for h, jid in list(_HASH_TO_JOB_ID.items()):
+            if jid == oldest:
+                _HASH_TO_JOB_ID.pop(h, None)
     job_id = uuid.uuid4().hex[:12]
     _JOBS_STATUS[job_id] = JobStatusResponse(
         job_id=job_id, status=JobStatus.QUEUED, progress=0, message="Queued for analysis"
@@ -51,7 +62,7 @@ def _update_status(job_id: str, status: JobStatus, progress: int, message: str, 
     )
 
 
-def run_analysis_pipeline(job_id: str, video_path: Path) -> None:
+def run_analysis_pipeline(job_id: str, video_path: Path, video_hash: str | None = None) -> None:
     try:
         _update_status(job_id, JobStatus.PROCESSING, 10, "Validating video")
         meta = validate_video_file(
@@ -117,6 +128,8 @@ def run_analysis_pipeline(job_id: str, video_path: Path) -> None:
             summary=summary,
         )
         _update_status(job_id, JobStatus.COMPLETED, 100, "Analysis complete")
+        if video_hash:
+            _HASH_TO_JOB_ID[video_hash] = job_id
     except Exception as exc:
         err_msg = str(exc)
         _JOBS_RESULT[job_id] = AnalysisResult(
