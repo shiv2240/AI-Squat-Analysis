@@ -1,6 +1,6 @@
 import hashlib
 from pathlib import Path
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile
 
 from app.config import settings
 from app.schemas.analysis import JobStatus, UploadResponse
@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api", tags=["upload"])
 async def upload_video(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    force: bool = Query(False),
 ) -> UploadResponse:
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided.")
@@ -40,7 +41,7 @@ async def upload_video(
         )
 
     video_hash = hashlib.sha256(content).hexdigest()
-    cached_job_id = get_cached_job_id(video_hash)
+    cached_job_id = None if force else get_cached_job_id(video_hash)
     if cached_job_id:
         return UploadResponse(
             job_id=cached_job_id,

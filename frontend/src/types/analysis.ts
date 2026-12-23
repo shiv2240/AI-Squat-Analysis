@@ -19,6 +19,7 @@ export interface FindingEvidence {
 }
 
 export interface CriterionFinding {
+  person_index: number;
   rep_index: number;
   criterion_id: string;
   criterion_name: string;
@@ -31,6 +32,7 @@ export interface CriterionFinding {
 }
 
 export interface RepSummary {
+  person_index: number;
   rep_index: number;
   start_frame: number;
   bottom_frame: number;
@@ -57,6 +59,7 @@ export interface VideoMetadata {
 }
 
 export interface AnalysisSummary {
+  person_count: number;
   total_reps: number;
   meets_standard_count: number;
   does_not_meet_standard_count: number;

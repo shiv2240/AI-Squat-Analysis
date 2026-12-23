@@ -4,10 +4,10 @@ FastAPI service that handles video validation, MediaPipe pose detection, barbell
 
 ## Architecture
 - `app/api/health.py` — `GET /health`
-- `app/api/upload.py` — `POST /api/upload` (extension, MIME, size checks, SHA-256 deduplication)
+- `app/api/upload.py` — `POST /api/upload` (extension, MIME, size checks, SHA-256 deduplication, `?force=true` cache bypass)
 - `app/api/analysis.py` — `GET /api/analysis/{job_id}/status`, `GET /api/analysis/{job_id}`, `GET /api/analysis/{job_id}/report?format=docx|pdf`
-- `app/services/video_processor.py` — Video validation & frame sampling (`max_width=640`, `~15 fps`)
-- `app/services/pose_detector.py` — MediaPipe `PoseLandmarker` (`models/pose_landmarker_lite.task`) with bilateral landmarks & EMA smoothing
+- `app/services/video_processor.py` — Video validation (up to `600s`) & adaptive frame sampling (`max_width=640`, `15/10/8 fps`)
+- `app/services/pose_detector.py` — MediaPipe `PoseLandmarker` (`num_poses=4`, `models/pose_landmarker_lite.task`) with per-person tracking & EMA smoothing
 - `app/services/barbell_tracker.py` — Lucas-Kanade optical flow barbell tracker with drift gating
 - `app/services/rep_detector.py` — Hysteresis state machine for rep & bottom-frame detection
 - `app/services/measurement_engine.py` — 2D knee angle, torso angle, depth offset, bar drift

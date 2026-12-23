@@ -37,6 +37,7 @@ class FindingEvidence(BaseModel):
 
 
 class CriterionFinding(BaseModel):
+    person_index: int = 1
     rep_index: int
     criterion_id: str
     criterion_name: str
@@ -49,6 +50,7 @@ class CriterionFinding(BaseModel):
 
 
 class RepSummary(BaseModel):
+    person_index: int = 1
     rep_index: int
     start_frame: int
     bottom_frame: int
@@ -89,6 +91,7 @@ class VideoMetadata(BaseModel):
 
 
 class AnalysisSummary(BaseModel):
+    person_count: int = 1
     total_reps: int
     meets_standard_count: int
     does_not_meet_standard_count: int

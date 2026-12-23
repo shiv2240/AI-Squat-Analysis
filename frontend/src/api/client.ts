@@ -10,11 +10,12 @@ const api = axios.create({
 
 export async function uploadSquatVideo(
   file: File,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  force: boolean = false
 ): Promise<{ job_id: string }> {
   const form = new FormData();
   form.append("file", file);
-  const res = await api.post("/api/upload", form, {
+  const res = await api.post(`/api/upload${force ? "?force=true" : ""}`, form, {
     headers: { "Content-Type": "multipart/form-data" },
     onUploadProgress: (evt) => {
       if (onProgress && evt.total) {

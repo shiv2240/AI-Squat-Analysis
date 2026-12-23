@@ -77,26 +77,28 @@ def run_analysis_pipeline(job_id: str, video_path: Path, video_hash: str | None 
         _update_status(job_id, JobStatus.PROCESSING, 45, "Detecting pose landmarks")
         detector = PoseDetector()
         try:
-            poses = detector.detect_frames(frames)
+            multi_poses = detector.detect_frames_multi(frames)
         finally:
             detector.close()
 
-        _update_status(job_id, JobStatus.PROCESSING, 60, "Tracking barbell path")
-        poses = track_barbell(frames, poses)
-
-        _update_status(job_id, JobStatus.PROCESSING, 72, "Segmenting repetitions")
-        detected_reps = detect_reps(poses)
-        rep_summaries = [compute_rep_measurements(r, poses) for r in detected_reps]
-
-        _update_status(job_id, JobStatus.PROCESSING, 82, "Running skill assessment")
+        _update_status(job_id, JobStatus.PROCESSING, 60, "Tracking barbell & segmenting reps")
         skill = load_skill(settings.skill_file)
+        rep_summaries = []
         findings: list[CriterionFinding] = []
-        for rep in rep_summaries:
-            findings.extend(assess_rep(rep, poses, skill))
+        primary_poses = multi_poses.get(1, [])
+
+        for pid, person_poses in multi_poses.items():
+            person_poses = track_barbell(frames, person_poses)
+            detected_reps = detect_reps(person_poses)
+            for r in detected_reps:
+                rep_sum = compute_rep_measurements(r, person_poses)
+                rep_sum.person_index = pid
+                rep_summaries.append(rep_sum)
+                findings.extend(assess_rep(rep_sum, person_poses, skill))
 
         _update_status(job_id, JobStatus.PROCESSING, 90, "Rendering annotated video")
         out_video = settings.processed_dir / job_id / "annotated.webm"
-        render_annotated_video(frames, poses, rep_summaries, out_video, fps=meta.analyzed_fps)
+        render_annotated_video(frames, primary_poses, rep_summaries, out_video, fps=meta.analyzed_fps)
         annotated_url = f"/processed/{job_id}/annotated.webm"
 
         overall_notes, ai_used = generate_plain_language_summary(rep_summaries, findings)
@@ -105,6 +107,7 @@ def run_analysis_pipeline(job_id: str, video_path: Path, video_hash: str | None 
         cannot = sum(1 for f in findings if f.status.value == "cannot_assess")
 
         summary = AnalysisSummary(
+            person_count=len(multi_poses),
             total_reps=len(rep_summaries),
             meets_standard_count=meets,
             does_not_meet_standard_count=fails,

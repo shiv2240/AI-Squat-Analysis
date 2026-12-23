@@ -51,7 +51,11 @@ export default function App() {
   const [jobStatus, setJobStatus] = useState<JobStatusResponse | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedRep, setSelectedRep] = useState<number>(1);
+  const [selectedTarget, setSelectedTarget] = useState<{
+    person: number;
+    rep: number;
+  }>({ person: 1, rep: 1 });
+  const [showAllFindings, setShowAllFindings] = useState<boolean>(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -67,7 +71,12 @@ export default function App() {
           const res = await getAnalysisResult(jobId);
           if (active) {
             setResult(res);
-            if (res.reps.length > 0) setSelectedRep(res.reps[0].rep_index);
+            if (res.reps.length > 0) {
+              setSelectedTarget({
+                person: res.reps[0].person_index,
+                rep: res.reps[0].rep_index,
+              });
+            }
           }
         } else if (st.status === "failed") {
           clearInterval(timer);
@@ -87,14 +96,14 @@ export default function App() {
     };
   }, [jobId]);
 
-  const handleUpload = async () => {
+  const handleUpload = async (force: boolean = false) => {
     if (!selectedFile) return;
     setError(null);
     setResult(null);
     setJobStatus(null);
     setUploadPct(0);
     try {
-      const { job_id } = await uploadSquatVideo(selectedFile, setUploadPct);
+      const { job_id } = await uploadSquatVideo(selectedFile, setUploadPct, force);
       setJobId(job_id);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Upload failed.");
@@ -117,7 +126,13 @@ export default function App() {
   };
 
   const repFindings: CriterionFinding[] = result
-    ? result.findings.filter((f) => f.rep_index === selectedRep)
+    ? showAllFindings
+      ? result.findings
+      : result.findings.filter(
+          (f) =>
+            f.person_index === selectedTarget.person &&
+            f.rep_index === selectedTarget.rep
+        )
     : [];
 
   return (
@@ -152,7 +167,7 @@ export default function App() {
                 {selectedFile ? selectedFile.name : "Click to select a video file (.mp4, .mov, .webm)"}
               </span>
               <span className="text-xs text-slate-500 mt-1">
-                Max 100 MB • Max 120 seconds
+                Max 100 MB • Max 600 seconds (10 min)
               </span>
               <input
                 type="file"
@@ -162,13 +177,21 @@ export default function App() {
               />
             </label>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
               <button
-                onClick={handleUpload}
+                onClick={() => handleUpload(false)}
                 disabled={!selectedFile || (jobStatus?.status === "processing")}
                 className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-medium text-sm transition"
               >
                 Analyze Video
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUpload(true)}
+                disabled={!selectedFile || (jobStatus?.status === "processing")}
+                className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-medium text-xs transition"
+              >
+                Re-analyze (Bypass Cache)
               </button>
               {uploadPct > 0 && uploadPct < 100 && (
                 <span className="text-xs text-slate-400">Uploading: {uploadPct}%</span>
@@ -209,6 +232,9 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <h2 className="text-base font-medium">Analysis Summary</h2>
                   <div className="flex gap-3 text-xs">
+                    <span className="px-2.5 py-1 rounded bg-slate-800">
+                      People: <strong>{result.summary.person_count}</strong>
+                    </span>
                     <span className="px-2.5 py-1 rounded bg-slate-800">
                       Reps: <strong>{result.summary.total_reps}</strong>
                     </span>
@@ -267,16 +293,24 @@ export default function App() {
                   <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                     {result.reps.map((rep) => (
                       <div
-                        key={rep.rep_index}
-                        onClick={() => setSelectedRep(rep.rep_index)}
+                        key={`${rep.person_index}-${rep.rep_index}`}
+                        onClick={() =>
+                          setSelectedTarget({
+                            person: rep.person_index,
+                            rep: rep.rep_index,
+                          })
+                        }
                         className={`p-3 rounded-lg border cursor-pointer transition ${
-                          selectedRep === rep.rep_index
+                          selectedTarget.person === rep.person_index &&
+                          selectedTarget.rep === rep.rep_index
                             ? "border-sky-500 bg-sky-500/10"
                             : "border-slate-800 bg-slate-900 hover:border-slate-700"
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">Rep {rep.rep_index}</span>
+                          <span className="text-sm font-medium">
+                            Person {rep.person_index} • Rep {rep.rep_index}
+                          </span>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -305,20 +339,38 @@ export default function App() {
             {/* Criterion Findings */}
             {result.reps.length > 0 && (
               <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-                <h3 className="text-base font-medium">
-                  Criterion Findings — Rep {selectedRep}
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-medium">
+                    {showAllFindings
+                      ? "Criterion Findings — All People & Reps"
+                      : `Criterion Findings — Person ${selectedTarget.person} • Rep ${selectedTarget.rep}`}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllFindings((v) => !v)}
+                    className="text-xs px-3 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+                  >
+                    {showAllFindings ? "Filter by Selected Rep" : "Show All People & Reps"}
+                  </button>
+                </div>
                 <div className="grid md:grid-cols-2 gap-4">
                   {repFindings.map((f) => {
                     const badge = STATUS_BADGE[f.status];
                     return (
                       <div
-                        key={f.criterion_id}
+                        key={`${f.person_index}-${f.rep_index}-${f.criterion_id}`}
                         className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h4 className="text-sm font-medium">{f.criterion_name}</h4>
+                            <h4 className="text-sm font-medium">
+                              {showAllFindings && (
+                                <span className="text-sky-400 mr-1.5">
+                                  [P{f.person_index} R{f.rep_index}]
+                                </span>
+                              )}
+                              {f.criterion_name}
+                            </h4>
                             <span className="text-[11px] text-slate-500">
                               Ref pages: {f.source.reference_pages.join(", ") || "N/A"}
                               {f.evidence.frame_index !== null &&

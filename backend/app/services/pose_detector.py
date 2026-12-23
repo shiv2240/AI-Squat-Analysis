@@ -88,7 +88,7 @@ class PoseDetector:
             options = mp_vision.PoseLandmarkerOptions(
                 base_options=base_options,
                 running_mode=mp_vision.RunningMode.VIDEO,
-                num_poses=1,
+                num_poses=4,
                 min_pose_detection_confidence=min_detection_confidence,
                 min_pose_presence_confidence=min_detection_confidence,
                 min_tracking_confidence=min_tracking_confidence,
@@ -155,6 +155,77 @@ class PoseDetector:
             poses.append(FramePose(frame_index=idx, timestamp_ms=ts, landmarks=landmarks))
 
         return smooth_poses(poses)
+
+    def detect_frames_multi(
+        self, frames: list[tuple[int, int, np.ndarray]]
+    ) -> dict[int, list[FramePose]]:
+        """Detect up to 4 people per frame and track each person's pose sequence separately."""
+        if self._landmarker is None or not frames:
+            return {1: [FramePose(frame_index=idx, timestamp_ms=ts, landmarks={}) for idx, ts, _ in frames]}
+
+        tracks_x: dict[int, float] = {}
+        tracks_poses: dict[int, dict[int, FramePose]] = {}
+        last_ts = -1
+
+        for idx, ts, bgr in frames:
+            h, w = bgr.shape[:2]
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            safe_ts = max(ts, last_ts + 1)
+            last_ts = safe_ts
+            res = self._landmarker.detect_for_video(mp_image, safe_ts)
+
+            for pose_lms in res.pose_landmarks or []:
+                left_vis = sum(float(pose_lms[i].visibility or 0.0) for i in SIDE_LANDMARKS["left"].values())
+                right_vis = sum(float(pose_lms[i].visibility or 0.0) for i in SIDE_LANDMARKS["right"].values())
+                chosen_side = "left" if left_vis >= right_vis else "right"
+                mapping = SIDE_LANDMARKS[chosen_side]
+
+                landmarks: dict[str, FrameLandmark] = {}
+                for name, lm_idx in mapping.items():
+                    lm = pose_lms[lm_idx]
+                    landmarks[name] = FrameLandmark(
+                        x=float(lm.x * w), y=float(lm.y * h), visibility=float(lm.visibility or 0.0)
+                    )
+                for side_name, side_map in SIDE_LANDMARKS.items():
+                    for part, lm_idx in side_map.items():
+                        lm = pose_lms[lm_idx]
+                        landmarks[f"{side_name}_{part}"] = FrameLandmark(
+                            x=float(lm.x * w), y=float(lm.y * h), visibility=float(lm.visibility or 0.0)
+                        )
+                nose = pose_lms[0]
+                landmarks["nose"] = FrameLandmark(
+                    x=float(nose.x * w), y=float(nose.y * h), visibility=float(nose.visibility or 0.0)
+                )
+
+                hip_x = landmarks["hip"].x if "hip" in landmarks else w / 2.0
+                # Match to closest existing person track within 120px
+                best_pid = None
+                best_dist = 120.0
+                for pid, tx in tracks_x.items():
+                    dist = abs(hip_x - tx)
+                    if dist < best_dist:
+                        best_dist = dist
+                        best_pid = pid
+                if best_pid is None:
+                    best_pid = len(tracks_x) + 1
+                    tracks_poses[best_pid] = {}
+                tracks_x[best_pid] = hip_x
+                tracks_poses[best_pid][idx] = FramePose(
+                    frame_index=idx, timestamp_ms=ts, landmarks=landmarks
+                )
+
+        if not tracks_poses:
+            return {1: [FramePose(frame_index=idx, timestamp_ms=ts, landmarks={}) for idx, ts, _ in frames]}
+
+        result: dict[int, list[FramePose]] = {}
+        for pid, frame_map in tracks_poses.items():
+            seq = [
+                frame_map.get(idx, FramePose(frame_index=idx, timestamp_ms=ts, landmarks={}))
+                for idx, ts, _ in frames
+            ]
+            result[pid] = smooth_poses(seq)
+        return result
 
     def close(self) -> None:
         if self._landmarker is not None:

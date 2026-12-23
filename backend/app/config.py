@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
     max_upload_size_mb: int = 100
-    max_video_duration_seconds: int = 120
+    max_video_duration_seconds: int = 600
     upload_dir: Path = Path("storage/uploads")
     processed_dir: Path = Path("storage/processed")
     skill_file: Path = Path("skills/squat-analysis.skill.json")

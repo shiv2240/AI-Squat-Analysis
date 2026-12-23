@@ -3,7 +3,7 @@
 React + TypeScript + Vite + Tailwind CSS v4 web application for uploading squat videos, viewing synchronized pose/barbell annotations, inspecting per-rep criterion findings, and downloading DOCX/PDF reports.
 
 ## Key Files
-- `src/App.tsx` — Upload UI, recording requirements, live job polling, annotated `.webm` player with rep-bottom seek, rep timeline, criterion findings cards, and DOCX/PDF download buttons.
+- `src/App.tsx` — Upload UI, **Re-analyze (Bypass Cache)** button, recording requirements, live job polling, annotated `.webm` player with rep-bottom seek, per-person rep timeline, criterion findings with **Show All People & Reps** toggle, and DOCX/PDF download buttons.
 - `src/api/client.ts` — Axios client for `/api/upload`, `/api/analysis/{job_id}/status`, and `/api/analysis/{job_id}`.
 - `src/types/analysis.ts` — TypeScript interfaces matching the backend Pydantic schemas.
 

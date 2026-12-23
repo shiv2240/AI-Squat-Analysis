@@ -65,7 +65,12 @@ def validate_video_file(
                 f"Video duration ({duration_seconds:.1f}s) exceeds maximum allowed ({max_duration_seconds}s)."
             )
 
-        analyzed_fps = min(fps, 15.0)
+        if duration_seconds <= 45:
+            analyzed_fps = min(fps, 15.0)
+        elif duration_seconds <= 120:
+            analyzed_fps = min(fps, 10.0)
+        else:
+            analyzed_fps = min(fps, 8.0)
         return VideoMetadata(
             filename=file_path.name,
             width=width,

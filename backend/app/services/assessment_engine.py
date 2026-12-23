@@ -290,6 +290,7 @@ def assess_rep(
 
         findings.append(
             CriterionFinding(
+                person_index=rep.person_index,
                 rep_index=rep.rep_index,
                 criterion_id=cid,
                 criterion_name=cname,
