@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Squat Analysis Skill",
+  "type": "object",
+  "required": [
+    "skill_id",
+    "name",
+    "version",
+    "allowed_statuses",
+    "criteria",
+    "global_rules"
+  ],
+  "properties": {
+    "skill_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "allowed_statuses": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "meets_standard",
+          "does_not_meet_standard",
+          "cannot_assess"
+        ]
+      }
+    },
+    "global_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "side_view_assessability",
+          "required_evidence",
+          "cannot_assess_when"
+        ]
+      }
+    }
+  },
+  "additionalProperties": true
+}

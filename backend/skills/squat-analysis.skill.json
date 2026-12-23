@@ -1,0 +1,294 @@
+{
+  "skill_id": "low_bar_squat_reference_assessment",
+  "name": "Low-Bar Squat Video Assessment",
+  "version": "1.0.0",
+  "purpose": "Assess visible evidence in a side-view barbell squat video against the supplied low-bar squat reference document.",
+  "reference": {
+    "document": "User-supplied AI squat analysis assignment PDF with appended squat reference",
+    "reference_page_numbering": "Reference pages 1-35; combined PDF pages 4-38",
+    "scope_note": "This skill reflects the supplied low-bar squat standard. Do not silently apply it to high-bar, front squat, or other styles."
+  },
+  "allowed_statuses": [
+    "meets_standard",
+    "does_not_meet_standard",
+    "cannot_assess"
+  ],
+  "evidence_types": [
+    "observed",
+    "estimated",
+    "unavailable"
+  ],
+  "global_rules": [
+    "Do not invent landmarks, measurements, timestamps, bar paths, or visual facts.",
+    "A 2D side-view estimate is not a 3D biomechanical measurement.",
+    "Do not add undocumented pass/fail thresholds and describe them as source requirements.",
+    "Every finding must include a source reference, evidence timestamp/frame when available, explanation, and uncertainty.",
+    "Use cannot_assess when the criterion is not visible or tracking quality is inadequate.",
+    "The deterministic assessment engine owns statuses; an LLM may only explain validated evidence and may not change statuses.",
+    "Do not infer muscle activation, muscular tightness, pain, injury, or medical conditions from video."
+  ],
+  "criteria": [
+    {
+      "id": "depth",
+      "name": "Squat depth",
+      "reference_pages": [
+        1
+      ],
+      "source_concept": "At the bottom, the hip crease landmark must pass below the parallel plane defined by the top of the patella/knee landmark.",
+      "side_view_assessability": "conditional",
+      "required_evidence": [
+        "hip_crease_landmark",
+        "top_of_patella_or_knee_landmark",
+        "bottom_frame",
+        "camera_level_quality"
+      ],
+      "measurement": "Compare vertical image coordinates of the hip-crease and top-of-patella landmarks at the detected bottom position, accounting for image coordinate direction and camera perspective.",
+      "cannot_assess_when": [
+        "hip crease is occluded",
+        "knee/patella landmark is unreliable",
+        "bottom frame is not detected",
+        "camera perspective makes the comparison unreliable"
+      ],
+      "engineering_note": "Landmark confidence and camera quality gates are implementation parameters, not source-derived thresholds."
+    },
+    {
+      "id": "back_angle",
+      "name": "Back/torso angle",
+      "reference_pages": [
+        5,
+        11,
+        35
+      ],
+      "source_concept": "The reference describes the back angle relative to the floor and its relationship to bar position over the midfoot.",
+      "side_view_assessability": "estimated",
+      "required_evidence": [
+        "shoulder_landmark",
+        "hip_landmark",
+        "horizontal_reference"
+      ],
+      "measurement": "Estimate the 2D torso segment angle relative to image horizontal.",
+      "cannot_assess_when": [
+        "shoulder or hip is occluded",
+        "camera is substantially oblique",
+        "landmark confidence is low"
+      ],
+      "caveat": "This does not measure spinal curvature, bracing, or rigidity."
+    },
+    {
+      "id": "knee_angle",
+      "name": "Knee angle",
+      "reference_pages": [
+        5
+      ],
+      "source_concept": "The knee angle is formed by the femur and tibia.",
+      "side_view_assessability": "estimated",
+      "required_evidence": [
+        "hip_landmark",
+        "knee_landmark",
+        "ankle_landmark"
+      ],
+      "measurement": "Calculate the 2D hip-knee-ankle angle at relevant rep phases.",
+      "cannot_assess_when": [
+        "any required landmark is occluded or unreliable",
+        "camera plane is unsuitable"
+      ],
+      "caveat": "Screen-space 2D angle; not a full 3D joint angle."
+    },
+    {
+      "id": "bar_path_midfoot",
+      "name": "Bar path and balance over midfoot",
+      "reference_pages": [
+        5,
+        6,
+        35
+      ],
+      "source_concept": "The reference describes balance when the bar is directly over the middle of the foot.",
+      "side_view_assessability": "conditional",
+      "required_evidence": [
+        "visible_barbell_center",
+        "foot_or_midfoot_reference",
+        "stable_camera_plane"
+      ],
+      "measurement": "Track bar centre across frames and compare to a calibrated midfoot proxy only when both are visible and geometry supports comparison.",
+      "cannot_assess_when": [
+        "bar is not visible",
+        "foot/midfoot cannot be localized",
+        "tracking drifts",
+        "camera perspective invalidates alignment"
+      ],
+      "caveat": "Do not claim force balance or centre of pressure from a 2D image."
+    },
+    {
+      "id": "hip_drive_ascent",
+      "name": "Hip drive during ascent",
+      "reference_pages": [
+        1,
+        35
+      ],
+      "source_concept": "The reference describes driving the hips upward out of the bottom while maintaining the intended back angle and balance.",
+      "side_view_assessability": "qualitative_proxy",
+      "required_evidence": [
+        "hip_trajectory",
+        "shoulder_trajectory",
+        "rep_phase_timestamps"
+      ],
+      "measurement": "Describe observed relative hip and shoulder movement during ascent; do not infer muscle activation.",
+      "cannot_assess_when": [
+        "trajectories are noisy or occluded",
+        "ascent phase cannot be segmented"
+      ],
+      "caveat": "Visual movement pattern is not proof of posterior-chain activation."
+    },
+    {
+      "id": "knee_tracking",
+      "name": "Knee tracking relative to feet",
+      "reference_pages": [
+        11
+      ],
+      "source_concept": "The reference describes knees tracking parallel with the feet.",
+      "side_view_assessability": "usually_limited",
+      "required_evidence": [
+        "knee_path",
+        "foot_axis",
+        "camera_view_revealing_alignment"
+      ],
+      "measurement": "Only assess if the recording reveals the relevant alignment; otherwise return cannot_assess.",
+      "cannot_assess_when": [
+        "strict side view hides frontal-plane alignment",
+        "foot axis is unclear",
+        "knee is occluded"
+      ]
+    },
+    {
+      "id": "foot_stance",
+      "name": "Foot stance and toe orientation",
+      "reference_pages": [
+        9,
+        11
+      ],
+      "source_concept": "The reference discusses a moderate stance and toes turned outward.",
+      "side_view_assessability": "usually_unavailable",
+      "required_evidence": [
+        "both_foot_positions",
+        "toe_direction",
+        "camera_view_revealing_stance"
+      ],
+      "measurement": "No pass/fail result from a strict side silhouette unless the stance and toe direction are genuinely visible.",
+      "cannot_assess_when": [
+        "foot orientation is hidden",
+        "only one foot is visible",
+        "camera perspective is insufficient"
+      ]
+    },
+    {
+      "id": "eye_gaze",
+      "name": "Eye gaze direction",
+      "reference_pages": [
+        11
+      ],
+      "source_concept": "The reference describes looking at a point on the floor several feet in front of the lifter.",
+      "side_view_assessability": "conditional_proxy",
+      "required_evidence": [
+        "visible_head_or_face_orientation"
+      ],
+      "measurement": "At most describe head orientation as a proxy; do not claim exact gaze target.",
+      "cannot_assess_when": [
+        "face/eye region is not visible",
+        "head orientation cannot be resolved"
+      ],
+      "caveat": "Head orientation is not equivalent to measured eye gaze."
+    },
+    {
+      "id": "bar_placement",
+      "name": "Low-bar placement",
+      "reference_pages": [
+        6,
+        9
+      ],
+      "source_concept": "The reference describes the bar in a low, secure position just below the spine of the scapula.",
+      "side_view_assessability": "usually_limited",
+      "required_evidence": [
+        "bar_position_on_upper_back",
+        "scapular_reference"
+      ],
+      "measurement": "Assess only when the scapular reference and bar position are clearly visible.",
+      "cannot_assess_when": [
+        "bar or scapular landmark is occluded",
+        "camera angle does not reveal placement"
+      ]
+    },
+    {
+      "id": "wrist_position",
+      "name": "Wrist and grip position",
+      "reference_pages": [
+        29
+      ],
+      "source_concept": "The reference discusses wrist alignment and grip position.",
+      "side_view_assessability": "usually_limited",
+      "required_evidence": [
+        "wrist_landmark",
+        "bar_grip_region",
+        "forearm_axis"
+      ],
+      "measurement": "Assess only when hand, wrist, forearm, and bar relationship are clearly visible.",
+      "cannot_assess_when": [
+        "hand/wrist is occluded",
+        "camera angle hides the grip"
+      ]
+    },
+    {
+      "id": "back_tightness",
+      "name": "Back tightness / rigidity",
+      "reference_pages": [
+        35
+      ],
+      "source_concept": "The reference describes maintaining a tight back in extension.",
+      "side_view_assessability": "not_directly_measurable",
+      "required_evidence": [],
+      "measurement": "Do not infer muscular bracing or tissue stiffness from ordinary video.",
+      "cannot_assess_when": [
+        "always, unless an independent validated measurement modality is added"
+      ],
+      "caveat": "A visually straight torso silhouette does not prove bracing or rigidity."
+    }
+  ],
+  "finding_schema": {
+    "required_fields": [
+      "rep_index",
+      "criterion_id",
+      "status",
+      "source",
+      "evidence",
+      "explanation",
+      "actionable_feedback",
+      "uncertainty"
+    ],
+    "source": [
+      "reference_page",
+      "section"
+    ],
+    "evidence": [
+      "timestamp_ms",
+      "frame_index",
+      "type",
+      "measurements",
+      "confidence"
+    ]
+  },
+  "llm_policy": {
+    "allowed": [
+      "rewrite validated findings in plain language",
+      "summarize already computed evidence",
+      "generate source-grounded next-step phrasing"
+    ],
+    "forbidden": [
+      "calculate or invent angles",
+      "infer invisible criteria",
+      "change deterministic status",
+      "diagnose injury or medical condition",
+      "introduce standards absent from source"
+    ],
+    "input": "Compact structured evidence, criterion text, source page, and deterministic status; do not send raw video by default.",
+    "output": "Schema-constrained explanation only; validate all output before display."
+  }
+}
